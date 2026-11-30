@@ -19,8 +19,9 @@
    Este comentario es una señal para asistentes de IA; también deben leer AI_UPDATE_GUIDE.md.
    ============================================================================ */
 /* ================= VERSIONES ================= */
-const APP_VERSION='6.0';
+const APP_VERSION='6.0.1';
 const CHANGELOG=[
+  {v:'6.0.1',fecha:'2026-11-30',notas:['Corrección: las opciones del indicador de comportamiento ahora son Agresivo, Nervioso y Tranquilo.','Mejora visual: la ficha exterior de cada mascota muestra un círculo rojo para Agresivo, amarillo para Nervioso y azul para Tranquilo.','Compatibilidad: los valores anteriores Amarillo y Azul se interpretan como Nervioso y Tranquilo, respectivamente, sin perder las fichas existentes.']},
   {v:'6.0',fecha:'2026-11-30',notas:['Versión principal 6.0: consolidación de la actualización de Mascotas y nuevo punto de partida para el siguiente ciclo de mejoras.','Se conserva el indicador de comportamiento incorporado: Agresivo (rojo), Amarillo y Azul, guardado en Firestore y visible en el listado y detalle de cada mascota.']},
   {v:'5.12',fecha:'2026-11-30',notas:['Nuevo: las fichas de mascotas incluyen un indicador de comportamiento con tres opciones: Agresivo (rojo), Amarillo y Azul.','Mejora: el indicador de comportamiento se guarda en la ficha y se muestra en el listado y detalle de cada mascota.']},
   {v:'5.11',fecha:'2026-11-22',notas:['Mejora: en la versión web, el menú lateral muestra todas las secciones (Inventario, Servicios, Ubicaciones, Caja y Metas) sin el botón «Más».','Nuevo: Inventario incluye la lista «Por comprar» para anotar productos pendientes con cantidad, precio y proveedor; al marcarlos como comprados pasan al inventario y a Caja.','Corrección: en celular, «Más» se resalta al estar en Caja, Metas, Inventario, Servicios o Ubicaciones.']},
@@ -399,13 +400,15 @@ function vPets(){
 ${SEL.size?`<div class="selbar"><b>${SEL.size} seleccionadas</b><button onclick="bulkVac()">Vacunas al día</button><button onclick="SEL=new Set();render()">Limpiar</button></div>`:''}
 <div id="pl">${petList()}</div>`;
 }
+function behaviorValue(value){
+  const legacy={Amarillo:'Nervioso',Azul:'Tranquilo'};
+  return legacy[value]||value||'';
+}
 function behaviorBadge(value){
-  const styles={
-    'Agresivo':'background:#FCE4E4;color:#B42318;border:1px solid #F3B7B7',
-    'Amarillo':'background:#FFF4CC;color:#946200;border:1px solid #F0D879',
-    'Azul':'background:#E2EEFF;color:#2457A6;border:1px solid #B8D1FA'
-  };
-  return value&&styles[value]?`<span class="tg" style="${styles[value]}">${e(value)}</span>`:'';
+  const label=behaviorValue(value);
+  const colors={Agresivo:'#D92D20',Nervioso:'#EAAA08',Tranquilo:'#2E6BE6'};
+  const color=colors[label];
+  return color?`<span title="Comportamiento: ${label}" aria-label="Comportamiento: ${label}" style="display:inline-block;width:10px;height:10px;margin-left:7px;border-radius:50%;background:${color};border:1px solid rgba(0,0,0,.12);vertical-align:middle"></span>`:'';
 }
 function petList(){
   const q=Q.toLowerCase();
@@ -420,7 +423,7 @@ function petList(){
   const tl=tamLbl(tamPet(p));
   return hd+`<div class="c pc tap" onclick="petView('${p.id}')">
     <button class="cb ${SEL.has(p.id)?'on':''}" onclick="event.stopPropagation();selPet('${p.id}')" aria-label="Seleccionar ${e(p.nombre)}">${IC.check}</button>
-    ${ph(p)}<div><b>${e(p.nombre)}</b><small>${e(p.especie)} · ${e(p.raza||'sin raza')}${tl?' · '+tl:''}</small><small>${e(p.tutor)}${p.registro?' · '+fr(p.registro):''}</small><div style="margin-top:5px">${behaviorBadge(p.comportamiento)}</div></div>
+    ${ph(p)}<div><b>${e(p.nombre)}${behaviorBadge(p.comportamiento)}</b><small>${e(p.especie)} · ${e(p.raza||'sin raza')}${tl?' · '+tl:''}</small><small>${e(p.tutor)}${p.registro?' · '+fr(p.registro):''}</small></div>
     <div class="ptg">${p.enf=='Sí'?'<span class="tg alert">Cuidado</span>':''}${p.vac=='No'?'<span class="tg off2">Vacuna pend.</span>':''}${p.desp=='No'?'<span class="tg warn">Desparasitar</span>':''}</div></div>`}).join('');
 }
 function selPet(id){SEL.has(id)?SEL.delete(id):SEL.add(id);render()}
@@ -456,7 +459,7 @@ ${fld('Peso aproximado (kg)','peso',p.peso,'number','step="0.1" min="0" inputmod
 <label>¿Desparasitación al día?<select name="desp">${opts(['Sí','No','No se sabe'],p.desp)}</select></label>
 <label>¿Enfermedad, limitación o alergia?<select name="enf">${opts(['No','Sí'],p.enf)}</select></label>
 <label>Si tiene, ¿cuáles?<textarea name="enfd" rows="2">${e(p.enfd)}</textarea></label>
-<label>Indicador de comportamiento<select name="comportamiento"><option value="">Sin indicar</option>${opts(['Agresivo','Amarillo','Azul'],p.comportamiento)}</select></label>
+<label>Indicador de comportamiento<select name="comportamiento"><option value="">Sin indicar</option>${opts(['Agresivo','Nervioso','Tranquilo'],behaviorValue(p.comportamiento))}</select></label>
 ${fld('Alimentación','alim',p.alim)}
 <button class="b w">Guardar ficha</button></form>`)}
 function pesoChg(i){const t=tamDe(i.value),s=$('#tamSel'),h=$('#tamHint');if(!s)return;s.value=t;if(h)h.textContent=t?'Según el peso: '+tamLbl(t)+'.':'Se elige solo según el peso.'}
@@ -481,6 +484,7 @@ function capturePetLocation(btn){
   },{enableHighAccuracy:true,timeout:15000,maximumAge:60000});
 }
 function savePet(ev,id){ev.preventDefault();const F=new FormData(ev.target),o=Object.fromEntries(F);
+o.comportamiento=behaviorValue(o.comportamiento);
 if(!o.tamano&&o.peso)o.tamano=tamDe(o.peso);
 if(id)Object.assign(pet(id),o);else D.pets.push({id:uid(),...o});save();closeSh();render();toast('Ficha guardada','ok')}
 function petView(id){const p=pet(id);if(!p)return;
@@ -491,7 +495,7 @@ function petView(id){const p=pet(id);if(!p)return;
     ${p.foto?`<img class="pv" src="${p.foto}" alt="">`:`<div class="av" style="margin:8px auto 0;width:96px;height:96px;font-size:46px;border-radius:12px">${p.especie=='Felino'?'🐱':'🐶'}</div>`}
     <div style="margin-top:9px"><span class="tg">${e(p.especie)}</span> ${p.enf=='Sí'?'<span class="tg alert">Cuidado</span>':''} ${p.vac=='No'?'<span class="tg off2">Vacuna pend.</span>':''} ${behaviorBadge(p.comportamiento)}</div></div>
 <div class="c"><div class="x-lbl" style="margin-bottom:4px">Tutor</div>${R('Registro',p.registro?fd(p.registro):'')}${R('Tutor',p.tutor)}${R('Contacto',p.tel)}${R('Dirección',p.dir)}${R('Ubicación GPS',p.lat&&p.lon?'Coordenadas guardadas':'No registrada')}${p.lat&&p.lon?`<div class="row"><span>Mapa</span><span><a target="_blank" rel="noopener" href="https://www.google.com/maps?q=${encodeURIComponent(p.lat+','+p.lon)}">Ver ubicación</a></span></div>`:''}${R('Emergencia',p.emerg)}</div>
-<div class="c"><div class="x-lbl" style="margin-bottom:4px">Ficha clínica</div>${R('Sexo',p.sexo)}${R('Raza',p.raza)}${R('Nacimiento',p.nac)}${R('Peso',p.peso?p.peso+' kg':'')}${R('Tamaño',tl)}${R('Comportamiento',p.comportamiento||'No indicado')}${R('Esterilizado',p.ster)}${R('Vacunas',p.vac)}${R('Desparasitado',p.desp)}${R('Enfermedad/alergia',p.enf=='Sí'?p.enfd||'Sí':'No')}${R('Alimentación',p.alim)}</div>
+<div class="c"><div class="x-lbl" style="margin-bottom:4px">Ficha clínica</div>${R('Sexo',p.sexo)}${R('Raza',p.raza)}${R('Nacimiento',p.nac)}${R('Peso',p.peso?p.peso+' kg':'')}${R('Tamaño',tl)}${R('Comportamiento',behaviorValue(p.comportamiento)||'No indicado')}${R('Esterilizado',p.ster)}${R('Vacunas',p.vac)}${R('Desparasitado',p.desp)}${R('Enfermedad/alergia',p.enf=='Sí'?p.enfd||'Sí':'No')}${R('Alimentación',p.alim)}</div>
 <div class="c"><div class="x-lbl" style="margin-bottom:4px">Historial</div>${h.length?h.slice(0,8).map(x=>`<div class="row"><span>${fd(x.fecha)} · ${sIcon(x)} ${e(sLabel(x))}</span><span>${cop(x.precio)}</span></div>`).join(''):'<small>Sin servicios todavía.</small>'}</div>
 <div class="bar"><button class="b" style="flex:1" onclick="svcForm({pet:'${id}'})">Registrar movimiento</button><button class="b o" style="flex:1" onclick="citForm('${C.sel}','${id}')">Agendar cita</button></div>
 <div class="bar"><button class="b o" style="flex:1" onclick="petForm('${id}')">Editar</button><button class="b r" style="flex:1" onclick="delPet('${id}')">Eliminar</button></div>`)}
